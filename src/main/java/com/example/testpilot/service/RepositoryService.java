@@ -4,10 +4,16 @@ import com.example.testpilot.exception.RepositoryCloneException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Comparator;
+import java.util.Optional;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 
 /**
  * Downloads a copy of a GitHub repository onto local disk so the rest
@@ -26,6 +32,8 @@ import java.util.concurrent.TimeUnit;
  */
 @Service
 public class RepositoryService {
+
+    private static final Logger log = LoggerFactory.getLogger(RepositoryService.class);
 
     /**
      * How long we allow "git clone" to run before giving up, in seconds.
@@ -56,9 +64,56 @@ public class RepositoryService {
 
         Path targetDirectory = createTemporaryDirectory();
 
+        log.info("Cloning {} into {}", repositoryUrl, targetDirectory);
         runGitClone(repositoryUrl, targetDirectory);
+        log.info("Clone finished: {}", targetDirectory);
 
         return targetDirectory.toAbsolutePath().toString();
+    }
+
+    /**
+     * Not every repository has its pom.xml sitting at the very top
+     * level - some (very commonly, when a project was created inside
+     * an IDE and then pushed as-is) have it one or more folders down,
+     * e.g. "my-repo/my-project/pom.xml" instead of "my-repo/pom.xml".
+     *
+     * Running "mvn test" from the wrong folder fails immediately with
+     * a "no POM in this directory" error, and every step after that -
+     * running tests, measuring coverage - fails the same way every
+     * time, which looks confusing (lots of "failed" results) if you
+     * don't know the real cause is just the wrong starting folder.
+     *
+     * This searches the cloned repository for the first pom.xml it can
+     * find (checking the top level first, then going one folder
+     * deeper at a time) and returns the folder that contains it - the
+     * real Maven project root that every later step should use.
+     */
+    public String findMavenProjectRoot(String clonedRepositoryPath) {
+        Path root = Path.of(clonedRepositoryPath);
+
+        try (Stream<Path> allPomFiles = Files.walk(root)) {
+            Optional<Path> nearestPomFile = allPomFiles
+                    .filter(path -> path.getFileName().toString().equals("pom.xml"))
+                    .filter(path -> !path.toString().contains("/target/"))
+                    // Prefer the pom.xml closest to the top of the repository,
+                    // in case a repo happens to contain more than one.
+                    .min(Comparator.comparingInt(Path::getNameCount));
+
+            if (nearestPomFile.isPresent()) {
+                Path projectRoot = nearestPomFile.get().getParent();
+                if (!projectRoot.equals(root)) {
+                    log.info("pom.xml was not at the repository root - using {} as the Maven "
+                            + "project root instead", projectRoot);
+                }
+                return projectRoot.toAbsolutePath().toString();
+            }
+
+        } catch (IOException e) {
+            throw new RepositoryCloneException("Could not search for a pom.xml under " + clonedRepositoryPath, e);
+        }
+
+        log.warn("No pom.xml found anywhere under {} - mvn commands will likely fail", clonedRepositoryPath);
+        return clonedRepositoryPath;
     }
 
     /**

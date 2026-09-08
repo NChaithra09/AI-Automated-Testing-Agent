@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>TestPilot</title>
+    <style>
+        :root {
+            --bg: #0d1117;
+            --bg-elevated: #10151c;
+            --card-bg: #161b22;
+            --card-bg-soft: #131820;
+            --border: #30363d;
+            --border-soft: #21262d;
+            --text: #e6edf3;
+            --muted: #8b949e;
+            --accent: #58a6ff;
+            --accent-dim: rgba(88, 166, 255, 0.15);
+            --success: #3fb950;
+            --success-dim: rgba(63, 185, 80, 0.15);
+            --danger: #f85149;
+            --danger-dim: rgba(248, 81, 73, 0.15);
+            --warning: #d29922;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, "Segoe UI", Arial, sans-serif;
+            max-width: 1040px;
+            margin: 44px auto 80px;
+            padding: 0 20px;
+            background: var(--bg);
+            color: var(--text);
+        }
+
+        .app-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 4px;
+        }
+
+        .app-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 9px;
+            background: linear-gradient(135deg, var(--accent), #2563eb);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            flex-shrink: 0;
+        }
+
+        h1 {
+            font-size: 26px;
+            margin: 0;
+        }
+
+        .subtitle {
+            color: var(--muted);
+            margin-top: 6px;
+            margin-bottom: 28px;
+            font-size: 14px;
+        }
+
+        .input-row {
+            display: flex;
+            gap: 10px;
+        }
+
+        label {
+            display: block;
+            font-size: 13px;
+            color: var(--muted);
+            margin-bottom: 6px;
+        }
+
+        input[type=text] {
+            width: 100%;
+            padding: 10px 12px;
+            font-size: 14px;
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            color: var(--text);
+        }
+
+        input[type=text]:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+
+        button {
+            display: block;
+            width: 100%;
+            padding: 10px;
+            margin-top: 12px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            background: var(--accent);
+            color: #0d1117;
+            border: none;
+            border-radius: 6px;
+            transition: filter 0.15s ease;
+        }
+
+        button:hover {
+            filter: brightness(1.1);
+        }
+
+        button:disabled {
+            background: var(--border);
+            color: var(--muted);
+            cursor: not-allowed;
+        }
+
+        .card {
+            margin-top: 24px;
+            padding: 20px 22px;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            background: var(--card-bg);
+            display: none;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+            animation: cardIn 0.25s ease;
+        }
+
+        @keyframes cardIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .card.visible {
+            display: block;
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 16px;
+        }
+
+        .card-header h2 {
+            font-size: 13px;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--muted);
+            margin: 0;
+        }
+
+        .live-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.03em;
+            text-transform: uppercase;
+            padding: 3px 9px;
+            border-radius: 999px;
+            background: var(--accent-dim);
+            color: var(--accent);
+        }
+
+        .live-badge.done {
+            background: var(--success-dim);
+            color: var(--success);
+        }
+
+        .live-badge.failed {
+            background: var(--danger-dim);
+            color: var(--danger);
+        }
+
+        .live-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: currentColor;
+            animation: pulse 1.4s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.35; }
+        }
+
+        /* Overall progress bar */
+        .progress-bar-track {
+            height: 6px;
+            border-radius: 999px;
+            background: var(--border-soft);
+            overflow: hidden;
+            margin-bottom: 8px;
+        }
+
+        .progress-bar-fill {
+            height: 100%;
+            border-radius: 999px;
+            background: linear-gradient(90deg, var(--accent), #79c0ff);
+            width: 0%;
+            transition: width 0.5s ease;
+        }
+
+        .progress-meta {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            color: var(--muted);
+            margin-bottom: 18px;
+        }
+
+        .progress-columns {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 28px;
+            align-items: start;
+        }
+
+        @media (max-width: 720px) {
+            .progress-columns {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .step {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 9px 0;
+            font-size: 14px;
+        }
+
+        .step-icon {
+            width: 20px;
+            height: 20px;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 13px;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 13px;
+            height: 13px;
+            border: 2px solid var(--border);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .step.pending .step-icon { color: var(--border); }
+        .step.pending .step-label { color: var(--muted); }
+        .step.active .step-label { color: var(--text); font-weight: 600; }
+        .step.done .step-icon { color: var(--success); }
+        .step.done .step-label { color: var(--text); }
+        .step.failed .step-icon { color: var(--danger); }
+        .step.failed .step-label { color: var(--danger); font-weight: 600; }
+        .step.skipped .step-icon { color: var(--muted); }
+        .step.skipped .step-label { color: var(--muted); font-style: italic; }
+
+        .step-detail {
+            display: block;
+            font-size: 12px;
+            color: var(--muted);
+            margin-top: 2px;
+        }
+
+        /* Live activity feed - keeps the screen from feeling empty
+           while a run is in progress, since the checklist above only
+           changes a few times but real work is happening constantly. */
+        .activity-wrap {
+            margin-top: 0;
+        }
+
+        .activity-title {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--muted);
+            margin-bottom: 8px;
+        }
+
+        .activity-log {
+            max-height: 460px;
+            overflow-y: auto;
+            background: var(--bg-elevated);
+            border: 1px solid var(--border-soft);
+            border-radius: 8px;
+            padding: 10px 12px;
+            font-family: "SF Mono", Menlo, Consolas, monospace;
+            font-size: 12px;
+            line-height: 1.7;
+        }
+
+        .log-line {
+            display: flex;
+            gap: 10px;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        .log-line:last-child .log-msg {
+            color: var(--text);
+        }
+
+        .log-time {
+            color: var(--muted);
+            flex-shrink: 0;
+        }
+
+        .log-msg {
+            color: #a8b3bf;
+        }
+
+        .activity-log::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .activity-log::-webkit-scrollbar-thumb {
+            background: var(--border);
+            border-radius: 4px;
+        }
+
+        .results-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px 20px;
+        }
+
+        .result-item {
+            font-size: 14px;
+            padding: 10px 12px;
+            background: var(--card-bg-soft);
+            border: 1px solid var(--border-soft);
+            border-radius: 8px;
+        }
+
+        .result-item .value {
+            font-size: 21px;
+            font-weight: 700;
+        }
+
+        .result-item .label {
+            color: var(--muted);
+            font-size: 12px;
+            margin-top: 2px;
+        }
+
+        .result-item.good .value { color: var(--success); }
+        .result-item.bad .value { color: var(--danger); }
+        .result-item.warn .value { color: var(--warning); }
+
+        .note {
+            margin-top: 16px;
+            padding: 10px 12px;
+            border-radius: 6px;
+            font-size: 13px;
+            background: rgba(210, 153, 34, 0.12);
+            border: 1px solid rgba(210, 153, 34, 0.4);
+            color: var(--warning);
+        }
+
+        .note.error {
+            background: rgba(248, 81, 73, 0.12);
+            border-color: rgba(248, 81, 73, 0.4);
+            color: var(--danger);
+        }
+
+        a.pr-link {
+            display: inline-block;
+            margin-top: 10px;
+            color: var(--accent);
+            font-weight: 600;
+            text-decoration: none;
+        }
+
+        a.pr-link:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-header">
+    <div class="app-icon">&#9881;</div>
+    <h1>TestPilot</h1>
+</div>
+<p class="subtitle">AI-assisted JUnit test generation for a GitHub repository</p>
+
+<label for="repositoryUrl">GitHub Repository URL</label>
+<div class="input-row">
+    <input type="text" id="repositoryUrl" placeholder="https://github.com/user/sample-java-project">
+</div>
+<button id="startButton" onclick="startTesting()">Start Testing</button>
+
+<div id="progressCard" class="card">
+    <div class="card-header">
+        <h2>Pipeline Progress</h2>
+        <span id="liveBadge" class="live-badge"><span class="live-dot"></span><span id="liveBadgeText">Live</span></span>
+    </div>
+
+    <div class="progress-bar-track">
+        <div id="progressBarFill" class="progress-bar-fill"></div>
+    </div>
+    <div class="progress-meta">
+        <span id="progressPercentText">0% complete</span>
+        <span id="elapsedTimeText">0:00 elapsed</span>
+    </div>
+
+    <div class="progress-columns">
+        <div class="progress-left">
+            <div class="activity-wrap">
+                <div class="activity-title">Live Activity</div>
+                <div id="activityLog" class="activity-log"></div>
+            </div>
+        </div>
+        <div class="progress-right">
+            <div id="steps"></div>
+        </div>
+    </div>
+</div>
+
+<div id="resultsCard" class="card">
+    <div class="card-header">
+        <h2>Results</h2>
+    </div>
+    <div class="results-grid">
+        <div class="result-item">
+            <div class="value" id="classesFound">-</div>
+            <div class="label">Classes found</div>
+        </div>
+        <div class="result-item">
+            <div class="value" id="testsGenerated">-</div>
+            <div class="label">Tests generated</div>
+        </div>
+        <div class="result-item" id="testsPassedCard">
+            <div class="value" id="testsPassed">-</div>
+            <div class="label">Tests passed</div>
+        </div>
+        <div class="result-item" id="testsRepairedCard">
+            <div class="value" id="testsRepaired">-</div>
+            <div class="label">Tests repaired</div>
+        </div>
+        <div class="result-item" id="manualReviewCard">
+            <div class="value" id="manualReview">-</div>
+            <div class="label">Need manual review</div>
+        </div>
+        <div class="result-item">
+            <div class="value"><span id="coverageBefore">-</span>% &rarr; <span id="coverageAfter">-</span>%</div>
+            <div class="label">Coverage</div>
+        </div>
+    </div>
+    <div id="noteBox" style="display:none;"></div>
+    <div id="prBox" style="display:none;">
+        <a class="pr-link" id="prLink" href="#" target="_blank">View Pull Request &rarr;</a>
+    </div>
+</div>
+
+<script>
+    // The order these phases normally happen in. PLANNING_TESTS through
+    // REPAIRING_TESTS are grouped into one "Test each class" step in the
+    // UI, since they repeat once per class rather than happening only once.
+    const PHASE_ORDER = [
+        'CLONING', 'ANALYZING', 'MEASURING_COVERAGE',
+        'PLANNING_TESTS', 'GENERATING_TESTS', 'RUNNING_TESTS', 'REPAIRING_TESTS',
+        'CREATING_BRANCH', 'PUSHING', 'CREATING_PULL_REQUEST'
+    ];
+
+    const STEP_DEFINITIONS = [
+        { label: 'Clone repository', statuses: ['CLONING'] },
+        { label: 'Analyze Java code', statuses: ['ANALYZING'] },
+        { label: 'Measure test coverage', statuses: ['MEASURING_COVERAGE'] },
+        { label: 'Plan, generate & run tests (class by class)',
+          statuses: ['PLANNING_TESTS', 'GENERATING_TESTS', 'RUNNING_TESTS', 'REPAIRING_TESTS'] },
+        { label: 'Create branch', statuses: ['CREATING_BRANCH'] },
+        { label: 'Push branch', statuses: ['PUSHING'] },
+        { label: 'Open Pull Request', statuses: ['CREATING_PULL_REQUEST'] }
+    ];
+
+    const SUB_PHASE_LABEL = {
+        PLANNING_TESTS: 'Asking the AI whether this class needs tests',
+        GENERATING_TESTS: 'Asking the AI to write the test',
+        RUNNING_TESTS: 'Running the test with mvn',
+        REPAIRING_TESTS: 'Test failed - asking the AI to fix it'
+    };
+
+    const PHASE_ACTIVITY_LABEL = {
+        CLONING: 'Cloning the repository',
+        ANALYZING: 'Scanning Java source files',
+        MEASURING_COVERAGE: 'Measuring current test coverage with JaCoCo',
+        CREATING_BRANCH: 'Creating a new git branch for the generated tests',
+        PUSHING: 'Pushing the branch to GitHub',
+        CREATING_PULL_REQUEST: 'Opening the Pull Request'
+    };
+
+    const CLASS_BY_CLASS_STATUSES = ['PLANNING_TESTS', 'GENERATING_TESTS', 'RUNNING_TESTS', 'REPAIRING_TESTS'];
+
+    let pollTimer = null;
+    let elapsedTimer = null;
+    let startTimestamp = null;
+
+    // The furthest phase the pipeline has actually reported reaching so
+    // far in this run. We keep this because once the pipeline finishes
+    // (status becomes COMPLETED or FAILED), that final status is no
+    // longer one of the phases in PHASE_ORDER, so we can no longer tell
+    // from status.status alone which steps genuinely ran versus which
+    // were skipped (for example, "create branch / push / open PR" are
+    // skipped entirely when no GITHUB_TOKEN is configured). Remembering
+    // the last real phase we saw lets us tell "done" apart from
+    // "skipped" instead of just marking every step done once finished.
+    let lastKnownPhaseIndex = -1;
+    let latestStatus = null;
+    let latestResult = null;
+
+    // A short, human-readable trail of what has happened so far in this
+    // run. The checklist above only changes state a handful of times, so
+    // without this the screen looks empty for long stretches (e.g. while
+    // waiting on an OpenAI call or "mvn test"). We only add a new line
+    // when something actually changes, not on every 2-second poll.
+    let activityLog = [];
+    let lastActivityKey = null;
+
+    function startTesting() {
+        const repositoryUrl = document.getElementById('repositoryUrl').value.trim();
+        if (!repositoryUrl) {
+            alert('Please enter a GitHub repository URL first.');
+            return;
+        }
+
+        document.getElementById('startButton').disabled = true;
+        document.getElementById('resultsCard').classList.remove('visible');
+
+        lastKnownPhaseIndex = -1;
+        latestStatus = null;
+        latestResult = null;
+        activityLog = [];
+        lastActivityKey = null;
+        startTimestamp = Date.now();
+
+        setLiveBadge('running');
+        pushActivity('Starting TestPilot for ' + repositoryUrl);
+        updateElapsedTime();
+        if (elapsedTimer) clearInterval(elapsedTimer);
+        elapsedTimer = setInterval(updateElapsedTime, 1000);
+
+        fetch('/api/testpilot/start', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ repositoryUrl: repositoryUrl })
+        })
+            .then(response => response.json())
+            .then(() => {
+                document.getElementById('progressCard').classList.add('visible');
+                if (pollTimer) clearInterval(pollTimer);
+                pollTimer = setInterval(pollStatus, 2000);
+                pollStatus();
+            })
+            .catch(error => {
+                alert('Could not start TestPilot: ' + error);
+                document.getElementById('startButton').disabled = false;
+            });
+    }
+
+    function pollStatus() {
+        fetch('/api/testpilot/status')
+            .then(response => response.json())
+            .then(status => {
+                latestStatus = status;
+
+                const idx = PHASE_ORDER.indexOf(status.status);
+                if (idx !== -1) {
+                    lastKnownPhaseIndex = Math.max(lastKnownPhaseIndex, idx);
+                }
+
+                renderSteps(status);
+                renderProgressBar(status);
+                logActivityIfChanged(status);
+
+                if (status.status === 'COMPLETED' || status.status === 'FAILED') {
+                    clearInterval(pollTimer);
+                    clearInterval(elapsedTimer);
+                    document.getElementById('startButton').disabled = false;
+                    setLiveBadge(status.status === 'FAILED' ? 'failed' : 'done');
+                    loadFinalResult(status.status === 'FAILED');
+                }
+            });
+    }
+
+    function setLiveBadge(state) {
+        const badge = document.getElementById('liveBadge');
+        const text = document.getElementById('liveBadgeText');
+        badge.className = 'live-badge';
+        if (state === 'done') {
+            badge.classList.add('done');
+            text.textContent = 'Completed';
+        } else if (state === 'failed') {
+            badge.classList.add('failed');
+            text.textContent = 'Failed';
+        } else {
+            text.textContent = 'Live';
+        }
+    }
+
+    function updateElapsedTime() {
+        if (!startTimestamp) return;
+        const totalSeconds = Math.floor((Date.now() - startTimestamp) / 1000);
+        const minutes = Math.floor(totalSeconds / 60);
+        const seconds = totalSeconds % 60;
+        document.getElementById('elapsedTimeText').textContent =
+            `${minutes}:${seconds.toString().padStart(2, '0')} elapsed`;
+    }
+
+    // Short, human explanation for why the branch/push/PR steps did not
+    // run, based on the final result's note - shown instead of a bare
+    // "skipped" so the person understands what happened rather than
+    // guessing.
+    function skipReason() {
+        if (!latestResult || !latestResult.errorMessage) {
+            return 'Skipped - not reached';
+        }
+        if (latestResult.errorMessage.includes('GITHUB_TOKEN')) {
+            return 'Skipped - no GitHub token was configured';
+        }
+        return 'Skipped - nothing to push';
+    }
+
+    function renderSteps(status) {
+        const isCompleted = status.status === 'COMPLETED';
+        const isFailed = status.status === 'FAILED';
+        const currentIndex = PHASE_ORDER.indexOf(status.status);
+
+        // While the pipeline is running, status.status is always one of
+        // PHASE_ORDER, so currentIndex tells us exactly how far we are.
+        // Once it finishes, status.status is COMPLETED/FAILED (not in
+        // PHASE_ORDER), so we fall back to the furthest phase we ever
+        // actually saw reported.
+        const reachedIndex = currentIndex !== -1 ? currentIndex : lastKnownPhaseIndex;
+
+        const stepsHtml = STEP_DEFINITIONS.map(step => {
+            const stepIndexes = step.statuses.map(s => PHASE_ORDER.indexOf(s));
+            const stepMinIndex = Math.min(...stepIndexes);
+            const stepMaxIndex = Math.max(...stepIndexes);
+            const isActiveGroup = step.statuses.includes(status.status);
+
+            let state;
+            let iconHtml;
+            let detail = '';
+
+            if (isActiveGroup && !isCompleted && !isFailed) {
+                // Currently in progress.
+                state = 'active';
+                iconHtml = '<span class="spinner"></span>';
+                if (SUB_PHASE_LABEL[status.status]) {
+                    detail = SUB_PHASE_LABEL[status.status];
+                }
+                if (status.totalClasses > 0 && step.label.includes('class by class')) {
+                    const name = status.currentClassName ? status.currentClassName : '...';
+                    detail = `Class ${status.currentClassIndex}/${status.totalClasses}: ${name} &mdash; ${detail}`;
+                }
+            } else if (isFailed && stepMinIndex <= reachedIndex && reachedIndex <= stepMaxIndex) {
+                // The pipeline failed while this exact step was running.
+                state = 'failed';
+                iconHtml = '&#10007;';
+            } else if (stepMaxIndex <= reachedIndex) {
+                // We definitely saw the pipeline get past this step's
+                // phase(s), so it genuinely ran and finished.
+                state = 'done';
+                iconHtml = '&#10003;';
+            } else if (isCompleted || isFailed) {
+                // The run is over, but we never saw it reach this step -
+                // it was skipped (e.g. no GITHUB_TOKEN configured), not
+                // silently completed.
+                state = 'skipped';
+                iconHtml = '&#8212;';
+                detail = skipReason();
+            } else {
+                // Still ahead of us, pipeline still running.
+                state = 'pending';
+                iconHtml = '&#9675;';
+            }
+
+            return `<div class="step ${state}">
+                        <span class="step-icon">${iconHtml}</span>
+                        <span>
+                            <span class="step-label">${step.label}</span>
+                            ${detail ? `<span class="step-detail">${detail}</span>` : ''}
+                        </span>
+                    </div>`;
+        }).join('');
+
+        document.getElementById('steps').innerHTML = stepsHtml;
+    }
+
+    // A rough but honest overall-progress estimate. Each of the 7 steps
+    // counts as one equal slice; the "class by class" step (which loops
+    // once per class) fills its slice proportionally to how many
+    // classes have been processed so far. Capped below 100% until the
+    // run is truly COMPLETED, so it never claims to be finished early.
+    function renderProgressBar(status) {
+        const isCompleted = status.status === 'COMPLETED';
+        const isFailed = status.status === 'FAILED';
+        const currentIndex = PHASE_ORDER.indexOf(status.status);
+        const reachedIndex = currentIndex !== -1 ? currentIndex : lastKnownPhaseIndex;
+
+        let percent;
+        if (isCompleted) {
+            percent = 100;
+        } else {
+            let completedWeight = 0;
+            STEP_DEFINITIONS.forEach(step => {
+                const stepIndexes = step.statuses.map(s => PHASE_ORDER.indexOf(s));
+                const stepMaxIndex = Math.max(...stepIndexes);
+                const isActiveGroup = step.statuses.includes(status.status);
+
+                if (isActiveGroup) {
+                    if (step.label.includes('class by class') && status.totalClasses > 0) {
+                        const classFraction = Math.min(status.currentClassIndex / status.totalClasses, 1);
+                        completedWeight += Math.max(classFraction, 0.08);
+                    } else {
+                        completedWeight += 0.5;
+                    }
+                } else if (stepMaxIndex <= reachedIndex) {
+                    completedWeight += 1;
+                }
+            });
+            percent = Math.min(99, Math.round((completedWeight / STEP_DEFINITIONS.length) * 100));
+            if (isFailed) {
+                // Freeze wherever it got to rather than implying full progress.
+                percent = Math.min(percent, 99);
+            }
+        }
+
+        document.getElementById('progressBarFill').style.width = percent + '%';
+        document.getElementById('progressPercentText').textContent = percent + '% complete';
+    }
+
+    function pushActivity(message) {
+        const time = new Date().toLocaleTimeString([], { hour12: false });
+        activityLog.push({ time, message });
+        if (activityLog.length > 60) {
+            activityLog.shift();
+        }
+        renderActivityLog();
+    }
+
+    function renderActivityLog() {
+        const box = document.getElementById('activityLog');
+        if (!box) return;
+        box.innerHTML = activityLog.map((entry, index) => {
+            const isLast = index === activityLog.length - 1;
+            return `<div class="log-line"><span class="log-time">${entry.time}</span><span class="log-msg" style="${isLast ? 'color: var(--text); font-weight:600;' : ''}">${entry.message}</span></div>`;
+        }).join('');
+        box.scrollTop = box.scrollHeight;
+    }
+
+    // Only append a new activity line when the phase, the class being
+    // worked on, or the sub-phase actually changes - otherwise every
+    // 2-second poll while waiting on a slow OpenAI call or "mvn test"
+    // would spam identical lines.
+    function logActivityIfChanged(status) {
+        const key = `${status.status}|${status.currentClassIndex}|${status.currentClassName}`;
+        if (key === lastActivityKey) {
+            return;
+        }
+        lastActivityKey = key;
+
+        let message;
+        if (CLASS_BY_CLASS_STATUSES.includes(status.status) && status.totalClasses > 0) {
+            const name = status.currentClassName || '...';
+            const subLabel = SUB_PHASE_LABEL[status.status] || status.status;
+            message = `Class ${status.currentClassIndex}/${status.totalClasses} (${name}): ${subLabel}`;
+        } else {
+            message = PHASE_ACTIVITY_LABEL[status.status] || status.status;
+        }
+        pushActivity(message);
+    }
+
+    function loadFinalResult(failed) {
+        fetch('/api/testpilot/result')
+            .then(response => response.json())
+            .then(result => {
+                latestResult = result;
+
+                // Re-render now that we know WHY the run ended (e.g. no
+                // GitHub token), so the skipped steps can show that
+                // reason instead of a bare dash.
+                if (latestStatus) {
+                    renderSteps(latestStatus);
+                }
+
+                pushActivity(failed ? 'Pipeline failed' : 'Pipeline completed');
+
+                document.getElementById('resultsCard').classList.add('visible');
+                document.getElementById('classesFound').textContent = result.classesFound;
+                document.getElementById('testsGenerated').textContent = result.testsGenerated;
+                document.getElementById('testsPassed').textContent = result.testsPassed;
+                document.getElementById('testsRepaired').textContent = result.testsRepaired;
+                document.getElementById('manualReview').textContent = result.manualReviewCount;
+                document.getElementById('coverageBefore').textContent = result.coverageBeforePercent.toFixed(0);
+                document.getElementById('coverageAfter').textContent = result.coverageAfterPercent.toFixed(0);
+
+                const passedCard = document.getElementById('testsPassedCard');
+                passedCard.className = 'result-item ' + (result.testsPassed > 0 ? 'good' : (result.testsGenerated > 0 ? 'bad' : ''));
+
+                const manualCard = document.getElementById('manualReviewCard');
+                manualCard.className = 'result-item ' + (result.manualReviewCount > 0 ? 'warn' : '');
+
+                const noteBox = document.getElementById('noteBox');
+                if (result.errorMessage) {
+                    noteBox.style.display = 'block';
+                    noteBox.className = failed ? 'note error' : 'note';
+                    noteBox.textContent = result.errorMessage;
+                } else {
+                    noteBox.style.display = 'none';
+                }
+
+                const prBox = document.getElementById('prBox');
+                if (result.pullRequestUrl) {
+                    prBox.style.display = 'block';
+                    document.getElementById('prLink').href = result.pullRequestUrl;
+                } else {
+                    prBox.style.display = 'none';
+                }
+            });
+    }
+</script>
+
+</body>
+</html>

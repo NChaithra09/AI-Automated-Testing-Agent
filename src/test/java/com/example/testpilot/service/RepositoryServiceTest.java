@@ -4,7 +4,11 @@ import com.example.testpilot.exception.RepositoryCloneException;
 import org.junit.jupiter.api.Test;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -57,5 +61,41 @@ class RepositoryServiceTest {
         assertThrows(RepositoryCloneException.class,
                 () -> repositoryService.cloneRepository(
                         "https://github.com/this-user-does-not-exist-testpilot/nope"));
+    }
+
+    // --- findMavenProjectRoot: no network needed, just real temp folders ---
+
+    @Test
+    void returnsTheSameFolderWhenPomXmlIsAtTheTopLevel() throws IOException {
+        Path repoRoot = Files.createTempDirectory("testpilot-repo-root-");
+        Files.createFile(repoRoot.resolve("pom.xml"));
+
+        String projectRoot = repositoryService.findMavenProjectRoot(repoRoot.toString());
+
+        assertEquals(repoRoot.toString(), projectRoot);
+    }
+
+    @Test
+    void findsPomXmlNestedOneFolderDown() throws IOException {
+        // Mirrors a very common real-world layout: a repository whose
+        // actual Maven project lives inside a subfolder, e.g.
+        // "my-repo/my-project/pom.xml" instead of "my-repo/pom.xml".
+        Path repoRoot = Files.createTempDirectory("testpilot-repo-root-");
+        Path projectFolder = repoRoot.resolve("my-project");
+        Files.createDirectories(projectFolder);
+        Files.createFile(projectFolder.resolve("pom.xml"));
+
+        String projectRoot = repositoryService.findMavenProjectRoot(repoRoot.toString());
+
+        assertEquals(projectFolder.toString(), projectRoot);
+    }
+
+    @Test
+    void fallsBackToTheOriginalFolderWhenNoPomXmlExistsAnywhere() throws IOException {
+        Path repoRoot = Files.createTempDirectory("testpilot-repo-root-");
+
+        String projectRoot = repositoryService.findMavenProjectRoot(repoRoot.toString());
+
+        assertEquals(repoRoot.toString(), projectRoot);
     }
 }
